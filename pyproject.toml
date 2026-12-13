@@ -17,7 +17,7 @@ dependencies = [
     "asgiref==3.13.0",
     "beautifulsoup4==4.15.0",
     "prometheus-client==0.26.0",
-    "prometheus-fastapi-instrumentator==8.1.0",
+    "prometheus-fastapi-instrumentator==8.1.1",
     "weasysvg[convert]==0.6.2",
 ]
 
