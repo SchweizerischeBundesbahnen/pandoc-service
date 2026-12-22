@@ -75,7 +75,6 @@ jobs:
       pull-requests: write
     with:
       release-type: simple
-      include-v-in-tag: false
   docker-build-and-publish:
     needs: [verify-with-tox, release-please]
     runs-on: ubuntu-latest
