@@ -29,6 +29,7 @@ import io
 import json
 import math
 import sys
+import unicodedata
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -276,13 +277,14 @@ class _Fit(DecomposingRecordingPen):
         return pen.glyph()
 
 
-def _vertical(bottom: float, top: float, new_bottom: float, new_top: float) -> Callable[[float], float]:
+def _vertical(bottom: float, top: float, new_bottom: float, new_top: float, *, symbol: bool = False) -> Callable[[float], float]:
     """Where a height of an outline goes, so that its bottom and its top land on those of Word.
 
     A glyph across the baseline stretches above and below it apart, and keeps its baseline. A glyph on one side
-    of it, as = is, moves as well, or one of its edges would miss.
+    of it, as = is, moves as well, or one of its edges would miss. A symbol does not stand on the baseline: it
+    moves and stretches evenly, or the lower bar of a plus-minus would come out thicker than its upper one.
     """
-    if bottom < 0 < top and new_bottom < 0 < new_top:
+    if not symbol and bottom < 0 < top and new_bottom < 0 < new_top:
         return lambda y: y * (new_top / top if y > 0 else new_bottom / bottom)
     if top > bottom and new_top > new_bottom:
         factor = (new_top - new_bottom) / (top - bottom)
@@ -294,7 +296,7 @@ def _fitted(font: TTFont, glyph: str, shape: dict[str, Any], scale: float) -> tu
     """The glyph drawn as wide, as high and as deep as the shape of Word, in the units of the font."""
     old = _table(font, "glyf")[glyph]
     old.recalcBounds(_table(font, "glyf"))
-    vertical = _vertical(getattr(old, "yMin", 0), getattr(old, "yMax", 0), shape["bottom"] * scale, shape["top"] * scale)
+    vertical = _vertical(getattr(old, "yMin", 0), getattr(old, "yMax", 0), shape["bottom"] * scale, shape["top"] * scale, symbol=shape.get("symbol", False))
     advance = _table(font, "hmtx").metrics[glyph][0]
     target = round(shape["advance"] * scale)
     pen = _Fit(font.getGlyphSet(), target / advance if advance else 1, vertical)
@@ -336,14 +338,15 @@ def _targets(font: TTFont, metrics: dict[str, Any], scale: float) -> tuple[dict[
         glyph = cmap.get(int(code))
         if glyph is None:
             continue
-        shapes.setdefault(glyph, entry)
+        symbol = {"symbol": unicodedata.category(chr(int(code))).startswith("S")}
+        shapes.setdefault(glyph, entry | symbol)
         for form, shape in zip(scripts.get(glyph, []), entry.get("scripts", []), strict=False):
-            shapes.setdefault(form, shape)
+            shapes.setdefault(form, shape | symbol)
         if glyph in larger and entry.get("larger"):
             own = [record.VariantGlyph for record in larger[glyph].MathGlyphVariantRecord]
             for number, shape in enumerate(entry["larger"], start=1):
                 height = (shape["top"] - shape["bottom"]) * scale
-                new[f"{glyph}.metric{number}"] = (min(own, key=lambda other, height=height: abs(_height(font, other) - height)), shape)
+                new[f"{glyph}.metric{number}"] = (min(own, key=lambda other, height=height: abs(_height(font, other) - height)), shape | symbol)
     return shapes, new
 
 
