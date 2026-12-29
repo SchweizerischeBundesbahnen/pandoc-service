@@ -43,6 +43,10 @@ commandTests:
     command: /opt/weasysvg/bin/rsvg-convert
     args: [--help]
     exitCode: 0
+  - name: The healthcheck binary runs
+    command: container-healthcheck
+    args: [--version]
+    exitCode: 0
   - name: No Chromium is left in the image
     command: bash
     args: [-c, test ! -e /opt/playwright]

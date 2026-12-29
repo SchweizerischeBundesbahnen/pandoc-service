@@ -1,5 +1,6 @@
 # Copy uv from official image (version matches weasyprint-service)
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv-source
+FROM ghcr.io/intechcore/container-healthcheck:0.1.6@sha256:102b99c45ae846f37aa11f1926c8c2c8591345c214558c82c1c4322dd27ff8f3 AS healthcheck
 
 # Use debian:trixie-slim as base (same base as weasyprint-service).
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
@@ -165,8 +166,8 @@ RUN BUILD_TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" && \
 COPY ./app/*.py "${WORKING_DIR}/app/"
 
 COPY entrypoint.sh "${WORKING_DIR}/entrypoint.sh"
-COPY healthcheck.sh "${WORKING_DIR}/healthcheck.sh"
-RUN chmod +x "${WORKING_DIR}/entrypoint.sh" "${WORKING_DIR}/healthcheck.sh"
+COPY --from=healthcheck /container-healthcheck /usr/local/bin/container-healthcheck
+RUN chmod +x "${WORKING_DIR}/entrypoint.sh"
 
 # The filters by the format they read, and those for any format
 COPY filters/html/ "/usr/local/share/pandoc/filters/html/"
@@ -179,7 +180,10 @@ RUN PYTHONPATH="${WORKING_DIR}" uv run --no-sync python /tmp/warmup/warmup_docx.
     test -f /tmp/warmup/done && \
     rm -rf /tmp/warmup
 
+# Asks /health, over HTTPS where TLS_CERT_FILE is set. The service always listens on 9082 and does not read PORT:
+# HEALTHCHECK_PORT wins over PORT, so a PORT in the environment of the container does not mislead the check.
+ENV HEALTHCHECK_PORT=9082
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["/bin/sh", "-c", "./healthcheck.sh"]
+  CMD ["container-healthcheck"]
 
 ENTRYPOINT ["./entrypoint.sh"]
