@@ -93,7 +93,7 @@ when its result matches Word, the corpus did not get worse, and the PR shows bot
    ```
 
    - Every line `worse:` is a regression. Find its cause and fix it before the push.
-   - The CI job `corpus` only warns about a regression and stays green. Read its summary on every PR.
+   - The CI job `corpus` fails on a regression. Its log names the documents, its summary holds the scores.
    - Write a better score to the baseline only in a PR that says why it is better.
 8. Show the change in the PR description: an image of before, after and Word, and why the result matches Word.
 
