@@ -72,6 +72,20 @@ def test_multiple_runs_each_wrapped_with_own_color() -> None:
     assert _texts(out) == ["PMCzzzFF0000zzzEzzzPMCENDzzz", "=", "PMCzzz0000FFzzzmzzzPMCENDzzz"]
 
 
+def test_upright_style_of_a_colored_run_is_removed() -> None:
+    """The texmath of pandoc 3.15 sets an upright run in \\mathrm piece by piece, which tears the marker apart."""
+    out = docx_math_color_pre_process.preprocess(_pack(_doc(_run("+", color="FF0000", m_rpr=True))))
+    assert _texts(out) == ["PMCzzzFF0000zzz+zzzPMCENDzzz"]
+    assert b"m:sty" not in _unpack(out)
+
+
+def test_other_styles_and_uncolored_runs_keep_their_style() -> None:
+    bold = _run("+", color="FF0000", m_rpr=True).replace('m:val="p"', 'm:val="b"')
+    out = _unpack(docx_math_color_pre_process.preprocess(_pack(_doc(bold + _run("=", m_rpr=True)))))
+    assert b'm:val="b"' in out
+    assert b'm:val="p"' in out
+
+
 def test_run_without_color_is_untouched() -> None:
     blob = _pack(_doc(_run("x") + _run("y")))
     out = docx_math_color_pre_process.preprocess(blob)

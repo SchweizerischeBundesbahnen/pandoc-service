@@ -39,8 +39,12 @@ Scope / limitations
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from .docx_ooxml import W_NS, enumerate_body_parts, parse_xml, read_entries, repack, serialize_tree
+
+if TYPE_CHECKING:
+    from xml.etree import ElementTree as ET
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +52,9 @@ M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"  # NOSONAR O
 
 _M_R = f"{{{M_NS}}}r"
 _M_T = f"{{{M_NS}}}t"
+_M_RPR = f"{{{M_NS}}}rPr"
+_M_STY = f"{{{M_NS}}}sty"
+_M_VAL = f"{{{M_NS}}}val"
 _W_RPR = f"{{{W_NS}}}rPr"
 _W_COLOR = f"{{{W_NS}}}color"
 _W_VAL = f"{{{W_NS}}}val"
@@ -119,11 +126,23 @@ def rewrite_part(xml_bytes: bytes) -> tuple[bytes, bool]:
         t_el.text = f"{MARKER_PREFIX}{hex_color}{MARKER_INFIX}{t_el.text or ''}{MARKER_END}"
         # Strip the now-encoded color so the run isn't re-detected on a re-run.
         w_rpr.remove(color_el)
+        _remove_upright_style(run)
         changed = True
 
     if not changed:
         return xml_bytes, False
     return serialize_tree(tree), True
+
+
+def _remove_upright_style(run: ET.Element) -> None:
+    """Remove ``<m:sty m:val="p"/>`` from a marked run. pandoc writes it on every operator. Since pandoc 3.15 texmath
+    sets the letters of such a run in ``\\mathrm`` and leaves its digits out, which tears the marker apart:
+    ``\\mathrm{PMCzzzFF}0000\\mathrm{zzz} + ...``. Upright letters have their own marker by now, see
+    :mod:`app.docx_math_style_pre_process`."""
+    properties = run.find(_M_RPR)
+    style = properties.find(_M_STY) if properties is not None else None
+    if properties is not None and style is not None and style.get(_M_VAL) == "p":
+        properties.remove(style)
 
 
 def _normalize_hex(value: str | None) -> str | None:
