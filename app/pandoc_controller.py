@@ -763,7 +763,7 @@ def _heap_limit_options() -> list[str]:
 def _run_pandoc(cmd: list[str], environment: dict[str, str] | None) -> None:
     """Run pandoc, telling a conversion stopped at the heap limit from any other failure."""
     try:
-        subprocess.run(cmd, check=True, shell=False, stdin=subprocess.PIPE, env=environment)  # noqa: S603 - the options come from the allowlist, no shell
+        subprocess.run(cmd, check=True, shell=False, stdin=subprocess.PIPE, env=environment)  # noqa: S603 - options from the allowlist
     except subprocess.CalledProcessError as e:
         if e.returncode == PANDOC_HEAP_EXHAUSTED_EXIT_CODE:
             raise PandocHeapExhaustedError(get_pandoc_heap_limit() or "no limit") from e
