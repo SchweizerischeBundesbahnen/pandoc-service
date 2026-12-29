@@ -14,7 +14,7 @@ services:
     ports:
       - 9082:9082  # Adjust port as needed for your application
     healthcheck:
-      test: [CMD, curl, -f, http://localhost:9082/health]
+      test: [CMD, container-healthcheck]
       interval: 30s
       timeout: 10s
       retries: 3
