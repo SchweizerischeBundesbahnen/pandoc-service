@@ -1,18 +1,20 @@
 ---
 schemaVersion: 2.0.0
 commandTests:
+  # UBI micro has no which, no grep and no find: the checks use the builtins of the shell, or Python
   - name: Python installation - check uv-installed Python is in venv
-    command: which
-    args: [python3]
+    command: sh
+    args: [-c, command -v python3]
     expectedOutput: [/opt/pandoc/.venv/bin/python3]
   - name: Python version is correct
     command: python3
     args: [--version]
     expectedOutput: [Python 3.15.*]
-  - name: uv version is correct
-    command: uv
-    args: [--version]
-    expectedOutput: [uv 0.*.*]
+  # uv builds Python and the venv in the python stage, the service runs the venv's Python itself
+  - name: uv should not be installed
+    command: sh
+    args: [-c, '! command -v uv']
+    exitCode: 0
   # Note: Tini was replaced with Docker's --init flag (see issue #32)
   # Use 'docker run --init' or 'init: true' in docker-compose.yaml
   - name: Pandoc version is correct
@@ -26,18 +28,18 @@ commandTests:
   # The bundle is warmed at build time so that no pdf conversion downloads it at run time.
   # These files are the ones a plain warm-up document does not pull in.
   - name: Tectonic bundle is pre-baked into the image
-    command: bash
-    args: [-c, test "$(find /opt/tectonic-cache -type f \( -name graphicx.sty -o -name longtable.sty -o -name colortbl.sty -o -name ulem.sty -o -name soul.sty -o -name geometry.sty -o -name lmmonolt10-bold.otf \) | wc -l)" -eq 7]
+    command: python3
+    args: [-c, 'import os, sys; cached = {name for _, _, names in os.walk("/opt/tectonic-cache") for name in names}; sys.exit(", ".join({"graphicx.sty", "longtable.sty", "colortbl.sty", "ulem.sty", "soul.sty", "geometry.sty", "lmmonolt10-bold.otf"} - cached) or None)']
     exitCode: 0
   # The files the docx filters ask for, and a size of the body: see warmup/warmup.md.
   - name: Tectonic cache holds what a conversion of DOCX needs
-    command: bash
-    args: [-c, test "$(find /opt/tectonic-cache -type f \( -name titlesec.sty -o -name multirow.sty -o -name cancel.sty -o -name size12.clo -o -name svgnam.def \) | wc -l)" -eq 5]
+    command: python3
+    args: [-c, 'import os, sys; cached = {name for _, _, names in os.walk("/opt/tectonic-cache") for name in names}; sys.exit(", ".join({"titlesec.sty", "multirow.sty", "cancel.sty", "size12.clo", "svgnam.def"} - cached) or None)']
     exitCode: 0
   # Tectonic reads only its cache: a conversion never waits for the bundle host, nor fails when it cannot be reached.
   - name: Tectonic reads only its cache
-    command: bash
-    args: [-c, grep -q -- "--only-cached" /usr/bin/tectonic && test -x /usr/bin/tectonic-bundle]
+    command: python3
+    args: [-c, 'import os, sys; sys.exit("--only-cached" not in open("/usr/bin/tectonic").read() or not os.access("/usr/bin/tectonic-bundle", os.X_OK))']
     exitCode: 0
   - name: rsvg-convert is weasysvg-convert for pandoc
     command: /opt/weasysvg/bin/rsvg-convert
@@ -47,30 +49,60 @@ commandTests:
     command: container-healthcheck
     args: [--version]
     exitCode: 0
+  # The healthcheck has a binary of its own, curl would be in the image for it alone
+  - name: Curl should not be installed
+    command: sh
+    args: [-c, '! command -v curl']
+    exitCode: 0
   - name: No Chromium is left in the image
-    command: bash
+    command: sh
     args: [-c, test ! -e /opt/playwright]
     exitCode: 0
-  - name: Tox should not be installed
-    command: uv
-    args: [run, --no-sync, tox, --version]
-    exitCode: 2
-  - name: Pytest should not be installed
-    command: uv
-    args: [run, --no-sync, pytest, --version]
-    exitCode: 2
-  - name: Ruff should not be installed
-    command: uv
-    args: [run, --no-sync, ruff, --version]
-    exitCode: 2
-  - name: ty should not be installed
-    command: uv
-    args: [run, --no-sync, ty, --version]
-    exitCode: 2
-  - name: Pre-commit should not be installed
-    command: uv
-    args: [run, --no-sync, pre-commit, --version]
-    exitCode: 2
+  # The dev and test groups stay out of the venv
+  - name: The dev and test tools are not installed
+    command: python3
+    args: [-c, 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(m) for m in ("tox", "pytest", "ruff", "ty", "pre_commit")))']
+    exitCode: 0
+  # Every package installs from a wheel, the image needs no compiler
+  - name: A C compiler should not be installed
+    command: sh
+    args: [-c, '! command -v gcc && ! command -v cc']
+    exitCode: 0
+  # The base Python, not the venv: the venv has no pip of its own either way
+  - name: The uv-installed Python has no pip
+    command: python3
+    args: [-c, 'import subprocess, sys; sys.exit(subprocess.run([sys.base_prefix + "/bin/python3", "-I", "-c", "import pip"]).returncode == 0)']
+    exitCode: 0
+  - name: The service does not run as root
+    command: python3
+    args: [-c, 'import os, sys; sys.exit(None if (os.getuid(), os.getgid()) == (1000, 1000) else str((os.getuid(), os.getgid())))']
+    exitCode: 0
+  # UBI micro: the image has no package manager, the fonts are files of the fonts stage
+  - name: The image is UBI 10 without a package manager
+    command: python3
+    args: [-c, 'import shutil, sys; ids = dict(line.rstrip().split("=", 1) for line in open("/etc/os-release") if "=" in line); tools = [t for t in ("dnf", "microdnf", "yum", "rpm", "dpkg", "apt-get", "apk") if shutil.which(t)]; sys.exit(ids.get("ID") != "\"rhel\"" or not ids.get("VERSION_ID", "").startswith("\"10") or ", ".join(tools) or None)']
+    exitCode: 0
+  # weasysvg-convert flattens the SVG of a picture for Word with it
+  - name: pdftocairo is installed
+    command: pdftocairo
+    args: [-v]
+    exitCode: 0
+  # The fonts come from Debian packages, the rpm database does not know them: their copyright files and SBOM go along.
+  # Python, not sh: the test expands the shell variables of its arguments itself.
+  - name: Every font package keeps its license and is in the SBOM of the Debian fonts
+    command: python3
+    args: [-c, 'import glob, json, os, sys; dirs = glob.glob("/usr/share/doc/fonts-*"); sbom = {c["name"] for c in json.load(open("/usr/share/doc/debian-fonts.cdx.json"))["components"]}; bad = [d for d in dirs if not os.path.isfile(d + "/copyright") or not os.path.getsize(d + "/copyright") or os.path.basename(d) not in sbom]; sys.exit("no font packages" if not dirs else ", ".join(bad) or None)']
+    exitCode: 0
+  # The generic families stay on DejaVu, not on the Noto Sans of UBI: a document which names no installed font keeps
+  # its line breaks
+  - name: The generic families are DejaVu
+    command: python3
+    args: [-c, 'import subprocess, sys; wanted = {"sans-serif": "DejaVu Sans", "serif": "DejaVu Serif", "monospace": "DejaVu Sans Mono"}; found = {name: subprocess.run(["fc-match", "-f", "%{family}", name], capture_output=True, text=True).stdout for name in wanted}; sys.exit(None if found == wanted else str(found))']
+    exitCode: 0
+  - name: The open fonts in place of the fonts of Word are installed
+    command: sh
+    args: [-c, 'test -n "$(fc-list "Metric Math")" && test -n "$(fc-list Carlito)" && test -n "$(fc-list "Liberation Sans")"']
+    exitCode: 0
   - name: Log directory exists
     command: test
     args: [-d, /opt/pandoc/logs]
@@ -98,8 +130,8 @@ fileExistenceTests:
     path: /opt/pandoc/logs
     shouldExist: true
     permissions: drwxrwxrwx
-    uid: 0
-    gid: 0
+    uid: 1000
+    gid: 1000
   # World-readable, so a container started with --user still finds the pre-baked bundle
   - name: Tectonic cache directory
     path: /opt/tectonic-cache
