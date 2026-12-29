@@ -139,7 +139,7 @@ others, as it is built with `--site`:
 | `free/` | the free-font corpus against Word for Mac |
 | `mac-vs-windows/` | Word for Mac against Word for Windows, without a baseline |
 
-On a pull request it writes the score to the summary of the run.
+On a pull request it writes the score and what got worse to the summary of the run.
 
 The job fails when a document got worse than `baseline.json`. On `main` it publishes the pages all the same:
 they show what got worse.

@@ -64,8 +64,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable
 
 
-CUSTOM_REFERENCE_DOCX = "custom-reference.docx"
-CUSTOM_REFERENCE_PPTX = "custom-reference.pptx"
 PANDOC_PATH = "/usr/local/bin/pandoc"
 FILTER_BASE_PATH = "/usr/local/share/pandoc/filters"
 # The filters by the format they read: of a DOCX, for PDF and LaTeX, and of HTML; those for any format
@@ -395,7 +393,7 @@ async def handle_api_key_error(request: Request, exc: ApiKeyError) -> PlainTextR
 def get_pandoc_version() -> str | None:
     """Get the pandoc version using subprocess."""
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 - fixed arguments
             [PANDOC_PATH, "--version"],
             capture_output=True,
             text=True,
@@ -499,6 +497,18 @@ def health() -> JSONResponse:
     return JSONResponse(health_status)
 
 
+async def _default_template(target_format: str) -> StreamingResponse:
+    """The template pandoc uses by default. It comes from the output of pandoc: the user of the service cannot write to the working directory."""
+    name = f"reference.{target_format}"
+    # Without -o: for a data file, "-o -" writes a file with the name "-"
+    proc = await anyio.run_process([PANDOC_PATH, "--print-default-data-file", name], check=True)
+    return StreamingResponse(
+        io.BytesIO(proc.stdout),
+        headers={"Content-Disposition": f"attachment; filename={name}"},
+        media_type=MIME_TYPES[target_format],
+    )
+
+
 @app.get(
     "/docx-template",
     # The endpoint streams a file or returns plain text, so there is no response model.
@@ -517,33 +527,7 @@ def health() -> JSONResponse:
     dependencies=[Depends(require_api_key)],
 )
 async def get_docx_template() -> StreamingResponse | PlainTextResponse:
-    path = Path(CUSTOM_REFERENCE_DOCX)
-    try:
-        # ruff: noqa: S603
-        proc = await anyio.run_process(
-            [
-                PANDOC_PATH,
-                "-o",
-                "custom-reference.docx",
-                "--print-default-data-file",
-                "reference.docx",
-            ],
-            check=True,
-        )
-        if proc.returncode != 0:
-            return process_error(Exception(f"Process failed with return code {proc.returncode}"), "An internal error has occurred while generating the template", 500)
-
-        async with await anyio.open_file(path, "rb") as f:
-            doc_content = await f.read()
-
-        return StreamingResponse(
-            io.BytesIO(doc_content),
-            headers={"Content-Disposition": "attachment; filename=reference.docx"},
-            media_type=MIME_TYPES["docx"],
-        )
-    finally:
-        if Path.exists(path):
-            Path.unlink(path)
+    return await _default_template("docx")
 
 
 @app.get(
@@ -564,33 +548,7 @@ async def get_docx_template() -> StreamingResponse | PlainTextResponse:
     dependencies=[Depends(require_api_key)],
 )
 async def get_pptx_template() -> StreamingResponse | PlainTextResponse:
-    path = Path(CUSTOM_REFERENCE_PPTX)
-    try:
-        # ruff: noqa: S603
-        proc = await anyio.run_process(
-            [
-                PANDOC_PATH,
-                "-o",
-                "custom-reference.pptx",
-                "--print-default-data-file",
-                "reference.pptx",
-            ],
-            check=True,
-        )
-        if proc.returncode != 0:
-            return process_error(Exception(f"Process failed with return code {proc.returncode}"), "An internal error has occurred while generating the template", 500)
-
-        async with await anyio.open_file(path, "rb") as f:
-            pptx_content = await f.read()
-
-        return StreamingResponse(
-            io.BytesIO(pptx_content),
-            headers={"Content-Disposition": "attachment; filename=reference.pptx"},
-            media_type=MIME_TYPES["pptx"],
-        )
-    finally:
-        if Path.exists(path):
-            Path.unlink(path)
+    return await _default_template("pptx")
 
 
 def _validate_pandoc_options(options: list[str]) -> list[str]:
@@ -805,7 +763,7 @@ def _heap_limit_options() -> list[str]:
 def _run_pandoc(cmd: list[str], environment: dict[str, str] | None) -> None:
     """Run pandoc, telling a conversion stopped at the heap limit from any other failure."""
     try:
-        subprocess.run(cmd, check=True, shell=False, stdin=subprocess.PIPE, env=environment)
+        subprocess.run(cmd, check=True, shell=False, stdin=subprocess.PIPE, env=environment)  # noqa: S603 - options from the allowlist
     except subprocess.CalledProcessError as e:
         if e.returncode == PANDOC_HEAP_EXHAUSTED_EXIT_CODE:
             raise PandocHeapExhaustedError(get_pandoc_heap_limit() or "no limit") from e

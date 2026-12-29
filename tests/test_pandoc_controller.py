@@ -19,6 +19,8 @@ from app.pandoc_controller import (
     ALLOWED_PANDOC_OPTIONS,
     DEFAULT_CONVERSION_OPTIONS,
     FILTERS,
+    MIME_TYPES,
+    PANDOC_PATH,
     _validate_pandoc_options,
     app,
     get_conversion_limiter,
@@ -1141,40 +1143,6 @@ def test_process_error_with_multiline_message():
     assert response.headers.get("content-type") == "text/plain; charset=utf-8"
 
 
-def test_get_docx_template_with_path_handling():
-    """Test get_docx_template with path existence handling."""
-    # Create async mock for anyio.open_file
-    mock_file = AsyncMock()
-    mock_file.read = AsyncMock(return_value=b"Mock DOCX template content")
-
-    async_context_manager = AsyncMock()
-    async_context_manager.__aenter__ = AsyncMock(return_value=mock_file)
-    async_context_manager.__aexit__ = AsyncMock(return_value=None)
-
-    with (
-        patch("anyio.run_process") as mock_run_process,
-        patch("pathlib.Path.exists", side_effect=[False, True]),  # False for initial check, True for finally
-        patch("pathlib.Path.unlink"),
-        patch("app.pandoc_controller.anyio.open_file", return_value=async_context_manager),
-        patch("fastapi.responses.StreamingResponse") as mock_send_file,
-    ):
-        # Mock the anyio.run_process to avoid calling the real pandoc
-        process_mock = MagicMock()
-        process_mock.returncode = 0
-        mock_run_process.return_value = process_mock
-
-        # Mock send_file to return a response
-        mock_response = Response(b"Mock DOCX template content", media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", status_code=200)
-        mock_send_file.return_value = mock_response
-        test_client = TestClient(app)
-        # Call endpoint using test client
-        response = test_client.get("/docx-template")
-
-        # Assertions
-        assert response.status_code == 200
-        assert response.headers.get("content-type") == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
-
 def test_convert_endpoint_with_custom_file_extension():
     """Test convert endpoint with custom file extension."""
     with (
@@ -1394,94 +1362,6 @@ def test_get_request_body_limit_mb_logging_message_content():
         assert "500 MB" in warning_message
 
 
-# Tests for async file I/O in get_docx_template
-def test_get_docx_template_uses_async_file_io():
-    """Test that get_docx_template uses async file I/O with anyio.open_file."""
-    mock_file = AsyncMock()
-    mock_file.read = AsyncMock(return_value=b"Mock DOCX template content")
-
-    async_context_manager = AsyncMock()
-    async_context_manager.__aenter__ = AsyncMock(return_value=mock_file)
-    async_context_manager.__aexit__ = AsyncMock(return_value=None)
-
-    with (
-        patch("anyio.run_process") as mock_run_process,
-        patch("pathlib.Path.exists", return_value=True),
-        patch("pathlib.Path.unlink"),
-        patch("app.pandoc_controller.anyio.open_file", return_value=async_context_manager) as mock_open_file,
-    ):
-        process_mock = MagicMock()
-        process_mock.returncode = 0
-        mock_run_process.return_value = process_mock
-
-        test_client = TestClient(app)
-        response = test_client.get("/docx-template")
-
-        assert response.status_code == 200
-        # Verify anyio.open_file was called with correct arguments
-        mock_open_file.assert_called_once()
-        call_args = mock_open_file.call_args
-        assert str(call_args[0][0]) == "custom-reference.docx"
-        assert call_args[0][1] == "rb"
-
-
-def test_get_docx_template_async_file_read():
-    """Test that get_docx_template correctly reads file content asynchronously."""
-    expected_content = b"Test DOCX binary content with special chars: \x00\x01\x02"
-
-    mock_file = AsyncMock()
-    mock_file.read = AsyncMock(return_value=expected_content)
-
-    async_context_manager = AsyncMock()
-    async_context_manager.__aenter__ = AsyncMock(return_value=mock_file)
-    async_context_manager.__aexit__ = AsyncMock(return_value=None)
-
-    with (
-        patch("anyio.run_process") as mock_run_process,
-        patch("pathlib.Path.exists", return_value=True),
-        patch("pathlib.Path.unlink"),
-        patch("app.pandoc_controller.anyio.open_file", return_value=async_context_manager),
-    ):
-        process_mock = MagicMock()
-        process_mock.returncode = 0
-        mock_run_process.return_value = process_mock
-
-        test_client = TestClient(app)
-        response = test_client.get("/docx-template")
-
-        assert response.status_code == 200
-        assert response.content == expected_content
-        # Verify async read was called
-        mock_file.read.assert_called_once()
-
-
-def test_get_docx_template_cleanup_on_success():
-    """Test that temporary file is cleaned up after successful template generation."""
-    mock_file = AsyncMock()
-    mock_file.read = AsyncMock(return_value=b"Mock content")
-
-    async_context_manager = AsyncMock()
-    async_context_manager.__aenter__ = AsyncMock(return_value=mock_file)
-    async_context_manager.__aexit__ = AsyncMock(return_value=None)
-
-    with (
-        patch("anyio.run_process") as mock_run_process,
-        patch("pathlib.Path.exists", return_value=True),
-        patch("pathlib.Path.unlink") as mock_unlink,
-        patch("app.pandoc_controller.anyio.open_file", return_value=async_context_manager),
-    ):
-        process_mock = MagicMock()
-        process_mock.returncode = 0
-        mock_run_process.return_value = process_mock
-
-        test_client = TestClient(app)
-        response = test_client.get("/docx-template")
-
-        assert response.status_code == 200
-        # Verify cleanup was performed
-        mock_unlink.assert_called_once()
-
-
 def create_mock_pptx() -> bytes:
     """Create a minimal valid PPTX file for testing.
 
@@ -1534,34 +1414,20 @@ def create_mock_pptx() -> bytes:
     return buffer.getvalue()
 
 
-def test_get_pptx_template():
-    """Test the pptx template retrieval endpoint."""
-    with (
-        patch("anyio.run_process") as mock_run_process,
-        patch("pathlib.Path.exists", return_value=True),
-        patch("pathlib.Path.unlink"),
-        patch("anyio.open_file") as mock_open_file,
-        patch("app.pandoc_controller.get_pandoc_version", return_value="3.8.3"),
-    ):
-        # Mock the anyio.run_process to avoid calling the real pandoc
-        process_mock = MagicMock()
-        process_mock.returncode = 0
-        mock_run_process.return_value = process_mock
+@pytest.mark.parametrize("target_format", ["docx", "pptx"])
+def test_template_comes_from_the_output_of_pandoc(target_format, tmp_path, monkeypatch):
+    """The user of the service cannot write to the working directory, and two requests at once would share a file there."""
+    monkeypatch.chdir(tmp_path)
+    template = b"PK\x03\x04 template \x00\xff"
+    with patch("anyio.run_process", return_value=MagicMock(returncode=0, stdout=template)) as mock_run_process:
+        response = TestClient(app).get(f"/{target_format}-template")
 
-        # Mock async file context manager
-        mock_file = AsyncMock()
-        mock_file.read = AsyncMock(return_value=create_mock_pptx())
-        mock_async_cm = AsyncMock()
-        mock_async_cm.__aenter__ = AsyncMock(return_value=mock_file)
-        mock_async_cm.__aexit__ = AsyncMock(return_value=None)
-        mock_open_file.return_value = mock_async_cm
-
-        test_client = TestClient(app)
-        response = test_client.get("/pptx-template")
-
-        # Assertions
-        assert response.status_code == 200
-        assert response.headers.get("content-type") == "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    assert response.status_code == 200
+    assert response.content == template
+    assert response.headers["content-type"] == MIME_TYPES[target_format]
+    assert response.headers["content-disposition"] == f"attachment; filename=reference.{target_format}"
+    assert mock_run_process.call_args.args[0] == [PANDOC_PATH, "--print-default-data-file", f"reference.{target_format}"]
+    assert not list(tmp_path.iterdir())
 
 
 def test_convert_pptx_with_template():

@@ -119,10 +119,7 @@ def _remove_image(image) -> None:
 def _is_test_related_container(container: Container) -> bool:
     """Check if a container is related to our tests."""
     return (
-        container.name == TEST_CONTAINER_NAME
-        or (container.image.tags and TEST_IMAGE_FULL in str(container.image.tags))
-        or not container.image.tags  # Intermediate containers
-        or (container.image.tags and "debian:trixie-slim" in str(container.image.tags))  # Base image containers
+        container.name == TEST_CONTAINER_NAME or (container.image.tags and TEST_IMAGE_FULL in str(container.image.tags)) or not container.image.tags  # Intermediate containers
     )
 
 

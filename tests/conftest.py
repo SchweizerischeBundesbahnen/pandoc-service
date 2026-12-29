@@ -18,7 +18,7 @@ from tests.test_container import (
 
 logger = logging.getLogger(__name__)
 
-# The image carries a Debian base, pandoc, tectonic, WeasyPrint and weasysvg. On a warm cache it is
+# The image carries UBI 10 micro, the fonts of Debian, pandoc, tectonic, WeasyPrint and weasysvg. On a warm cache it is
 # built in seconds; on a cold one, which every CI runner has and which a local `docker builder prune`
 # leaves behind, it has taken past five minutes and timed out, and every container test then errors
 # at setup with nothing about the build in the message. The timeout is here to stop a hung build, not

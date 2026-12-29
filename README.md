@@ -304,6 +304,12 @@ docker run --init --detach \
   ghcr.io/schweizerischebundesbahnen/pandoc-service:latest
 ```
 
+The service runs as uid 1000, which must be able to read the certificate and the key. Up to 2.16 it ran as root. A key that only root can read, such as `root:root` with mode `600`, now stops the start with `TLS_KEY_FILE points to '...', which cannot be read`. Give uid 1000 access in one of these ways:
+
+- `chown 1000 server.key`, which keeps mode `600`.
+- `chgrp 1000 server.key && chmod 640 server.key`, which leaves the file to root. On Kubernetes `fsGroup: 1000` in the `securityContext` of the pod does this for a mounted secret.
+- `--user 0` on `docker run`, which runs the service as root, as before.
+
 An incomplete configuration stops the start with a message naming the variable. The service never falls back to plain HTTP, because serving in the clear while an operator believes otherwise is worse than not starting.
 The material is loaded before either server listens, so a key which does not match its certificate, a wrong `TLS_KEY_PASSWORD` or an unusable CA also stop the start, rather than surfacing at the first connection.
 
@@ -371,6 +377,12 @@ To extend or customize the service, use it as a base image in the Dockerfile:
 ```Dockerfile
 FROM ghcr.io/schweizerischebundesbahnen/pandoc-service:latest
 ```
+
+The image is based on Red Hat UBI 10 micro, which has bash and coreutils but no package manager. To add packages, install them in a stage built `FROM registry.access.redhat.com/ubi10/ubi` with `dnf --installroot=/rootfs` and copy the result in, as the Dockerfile of this repository does. On x86_64 the image needs a CPU with x86-64-v3 support, as RHEL 10 does.
+
+The container runs as `appuser` (uid 1000), not as root. A derived image needs `USER root` before a step that writes outside `/opt/pandoc/logs`, the home of `appuser` and `/tmp`, and `USER 1000:1000` after it. Mounted files, such as the key of `TLS_KEY_FILE`, must be readable for uid 1000.
+
+`FONTCONFIG_FILE` selects the fontconfig rules in `/opt/pandoc/fontconfig`. The rules in `/etc/fonts` have no effect.
 
 ### Prometheus & Grafana Integration
 
@@ -568,10 +580,12 @@ container-structure-test test --image pandoc-service:local --config ./tests/cont
 
 #### Vulnerability Scan
 
-The workflow `.github/workflows/vulnerability-scan.yml` runs grype on the image every day, on pull requests that change the `Dockerfile`, and on demand. It fails on a high or critical finding that has a fix, and uploads these findings to the Security tab and the pull request. Run grype locally to see the others. A scheduled run that fails opens an issue with the `security` label, or comments on the open one.
+The workflow `.github/workflows/vulnerability-scan.yml` runs every day, on pull requests that change the `Dockerfile`, and on demand. grype on the image fails on a high or critical finding that has a fix. grype on the SBOM of the fonts fails on any finding that Debian has a fix for: the fonts come from Debian packages, which the scan of the image does not know. The workflow uploads the findings to the Security tab and the pull request. Run grype locally to see the others. A scheduled run that fails opens an issue with the `security` label, or comments on the open one.
 
 ```bash
 grype pandoc-service:local
+docker run --rm --entrypoint cat pandoc-service:local /usr/share/doc/debian-fonts.cdx.json > debian-fonts.cdx.json
+grype sbom:debian-fonts.cdx.json
 ```
 
 #### Docker Image Smoke Test
