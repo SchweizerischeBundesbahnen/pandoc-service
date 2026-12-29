@@ -304,7 +304,11 @@ docker run --init --detach \
   ghcr.io/schweizerischebundesbahnen/pandoc-service:latest
 ```
 
-The service runs as uid 1000, which must be able to read the certificate and the key. A key that only root can read stops the start.
+The service runs as uid 1000, which must be able to read the certificate and the key. Up to 2.16 it ran as root. A key that only root can read, such as `root:root` with mode `600`, now stops the start with `TLS_KEY_FILE points to '...', which cannot be read`. Give uid 1000 access in one of these ways:
+
+- `chown 1000 server.key`, which keeps mode `600`.
+- `chgrp 1000 server.key && chmod 640 server.key`, which leaves the file to root. On Kubernetes `fsGroup: 1000` in the `securityContext` of the pod does this for a mounted secret.
+- `--user 0` on `docker run`, which runs the service as root, as before.
 
 An incomplete configuration stops the start with a message naming the variable. The service never falls back to plain HTTP, because serving in the clear while an operator believes otherwise is worse than not starting.
 The material is loaded before either server listens, so a key which does not match its certificate, a wrong `TLS_KEY_PASSWORD` or an unusable CA also stop the start, rather than surfacing at the first connection.
