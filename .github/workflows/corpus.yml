@@ -31,7 +31,8 @@ jobs:
       - name: 🧱 Build image
         run: docker build --tag pandoc-service:corpus .
       - name: 📊 Convert and compare with Word
-        # Reports what got worse than corpus/baseline.json without failing: the page shows it in detail
+        id: compare
+        # Every check runs, whatever the one before it found. The last step fails the job, after the upload of the page
         run: |
           status=0
           uv run python -m tools.corpus.corpus all --image pandoc-service:corpus --out out/corpus/image --site macos --variant image --against || status=$?
@@ -46,18 +47,24 @@ jobs:
           uv run python -m tools.corpus.corpus score --out out/corpus/mac-vs-windows --pdf corpus/reference/macos --reference windows
           uv run python -m tools.corpus.corpus page --out out/corpus/mac-vs-windows --pdf corpus/reference/macos --reference windows --site mac-vs-windows
           # The other pages are published under folders of the page of Word for Mac
-          cp -r out/corpus/free/site out/corpus/image/site/free
-          cp -r out/corpus/windows/site out/corpus/image/site/windows
-          cp -r out/corpus/mac-vs-windows/site out/corpus/image/site/mac-vs-windows
-          if [ "$status" -ne 0 ]; then echo "::warning::The corpus got worse than corpus/baseline.json, see the summary"; fi
+          cp -R out/corpus/free/site out/corpus/image/site/free
+          cp -R out/corpus/windows/site out/corpus/image/site/windows
+          cp -R out/corpus/mac-vs-windows/site out/corpus/image/site/mac-vs-windows
+          echo "status=$status" >> "$GITHUB_OUTPUT"
       - name: 📦 Upload the page
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: out/corpus/image/site
+      - name: 🚦 Fail when a document got worse
+        if: steps.compare.outputs.status != '0'
+        run: |
+          echo "::error::A document got worse than corpus/baseline.json or did not convert, see the log of the comparison and the summary"
+          exit 1
   deploy:
     needs: corpus
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # The page shows what got worse, so a failed comparison publishes it as well
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
