@@ -289,6 +289,38 @@ def test_a_glyph_on_one_side_of_the_baseline_takes_both_edges_of_word(word_math:
     assert (outline.yMin, outline.yMax) == (round(bottom * 1000 / 2048), round(top * 1000 / 2048))
 
 
+def _two_bars(font: TTFont, glyph: str, code: int, bars: tuple[tuple[int, int], tuple[int, int]]) -> None:
+    """Draw a glyph as two bars, and make it the glyph of one character."""
+    pen = TTGlyphPen(None)
+    for bottom, top in bars:
+        pen.moveTo((50, bottom))
+        pen.lineTo((50, top))
+        pen.lineTo((450, top))
+        pen.lineTo((450, bottom))
+        pen.closePath()
+    font["glyf"][glyph] = pen.glyph()
+    font["glyf"][glyph].recalcBounds(font["glyf"])
+    for table in font["cmap"].tables:
+        table.cmap = {other: name for other, name in table.cmap.items() if name != glyph} | {code: glyph}
+
+
+def test_a_symbol_across_the_baseline_keeps_its_strokes_as_thick_as_each_other(word_math: TTFont, source_math: TTFont):
+    """Word draws both bars of \u00b1 alike. Stretched apart at the baseline, the lower one came out three times as thick."""
+    _two_bars(word_math, "low", 0xB1, ((-204, -104), (1247, 1347)))
+    _two_bars(source_math, "low", 0xB1, ((-40, 10), (610, 660)))
+    outline = _built(word_math, source_math)["glyf"]["low"]
+    heights = sorted({y for _, y in outline.coordinates})
+    assert (heights[0], heights[-1]) == (round(-204 * 1000 / 2048), round(1347 * 1000 / 2048))
+    assert heights[1] - heights[0] == pytest.approx(heights[3] - heights[2], abs=1)
+
+
+def test_a_letter_across_the_baseline_keeps_its_baseline(word_math: TTFont, source_math: TTFont):
+    """The letters of an equation stand on one line, however deep Word draws each of them."""
+    _two_bars(word_math, "low", ord("g"), ((-500, 0), (0, 900)))
+    _two_bars(source_math, "low", ord("g"), ((-120, 0), (0, 460)))
+    assert 0 in {y for _, y in _built(word_math, source_math)["glyf"]["low"].coordinates}
+
+
 def test_the_form_of_a_script_takes_the_width_and_the_height_of_word(word_math: TTFont, source_math: TTFont):
     font = _built(word_math, source_math)
     assert font["hmtx"].metrics["a.s1"][0] == round(800 * 1000 / 2048)
