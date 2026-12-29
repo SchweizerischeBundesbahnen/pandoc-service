@@ -187,5 +187,6 @@ Service runs on port 9082 with health checks and comprehensive logging.
 
 ## CI/CD Workflows
 - **Build & Release** (`.github/workflows/ci.yml`): Tests with tox, SonarCloud analysis, Hadolint, release-please, Docker build & publish to GHCR
+- **Vulnerability scan** (`.github/workflows/vulnerability-scan.yml`): grype on the image every day and on pull requests that change the `Dockerfile`; fails on a high or critical finding that has a fix
 - **Claude Code Review** (`.github/workflows/claude-code-review.yml`): Automated PR review (skips bot/fork PRs)
 - **Add Issue to Project** (`.github/workflows/add-issue-to-project.yml`): Auto-adds new issues to GitHub project board
