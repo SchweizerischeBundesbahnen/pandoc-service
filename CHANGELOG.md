@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.17.0](https://github.com/SchweizerischeBundesbahnen/pandoc-service/compare/v2.16.0...v2.17.0) (2027-01-02)
+
+
+### Features
+
+* move the image to UBI 10 micro ([#404](https://github.com/SchweizerischeBundesbahnen/pandoc-service/issues/404)) ([b20030a](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/b20030a629ecbabd5004a85bdf1d9abce11b7133))
+
+
+### Bug Fixes
+
+* **deps:** update dependency anyio to v4.17.0 ([2c443b9](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/2c443b9980f8a3c8f77e3f9a482375e5f52840f1))
+* **deps:** update dependency coverage to v7.18.1 ([2e2c825](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/2e2c82579db8629aac0b3cc451456036ac0943cb))
+* **deps:** update dependency fastapi to v0.169.1 ([395a9bf](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/395a9bfc1070552e85433dfc66b0acfff3c1c202))
+* **deps:** update dependency fastapi to v0.170.1 ([c64e22f](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/c64e22f7f3ebd91cdf9a0d0a95b98b167be43c78))
+* **deps:** update dependency fastapi to v0.170.3 ([f769b49](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/f769b49b5d661d8d53580e71b5556ce100f3e47c))
+* **deps:** update dependency fastapi to v0.170.4 ([28cd9ff](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/28cd9ffe8f96ba4cf93e627659d261250a66b552))
+* **deps:** update dependency pypdfium2 to v5.16.1 ([65961b4](https://github.com/SchweizerischeBundesbahnen/pandoc-service/commit/65961b4bac057f276f89a817750b71e8162abde1))
+
 ## [2.16.0](https://github.com/SchweizerischeBundesbahnen/pandoc-service/compare/v2.15.3...v2.16.0) (2026-12-29)
 
 
