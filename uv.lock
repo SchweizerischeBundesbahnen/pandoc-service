@@ -318,7 +318,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.170.3"
+version = "0.170.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -329,9 +329,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/94/91/a3fd65972b31254ee279dc4c1c42d58444ea38deee46c0a23fc7caf108ef/fastapi-0.170.3.tar.gz", hash = "sha256:cf1487c3dd14e500d41cf15b3ffe0f926f31a167954941ebd3f4406f2a5c22c0", size = 582865, upload-time = "2026-12-29T15:49:28.579Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cf/7c/c719560473f2e90e456420b3e971311dcc69e1aad701a8296cceb5fc5542/fastapi-0.170.4.tar.gz", hash = "sha256:76f7a726ad6cfebdf7bee17c546533c9af961db5b24beef91238f221bfdfe5ee", size = 583348, upload-time = "2026-12-29T23:07:20.044Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/31/7d/52223defcf5d50a218e447a5b37088757c78f2d1baf417762e4efa39e365/fastapi-0.170.3-py3-none-any.whl", hash = "sha256:1bc7bfcd9fdc0eea8817a9e97b1eb4dddbe0fa0fd1518e6635eb38e2412655f9", size = 170545, upload-time = "2026-12-29T15:49:27.02Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/7b/53e361edeed77887a3b663599aada4aaad51d0243483f444a007e617c728/fastapi-0.170.4-py3-none-any.whl", hash = "sha256:6d5cb79937df7b60aebc79b1907a8f17e7785dbd1f54e5607db0ba10238b6a9f", size = 170749, upload-time = "2026-12-29T23:07:18.38Z" },
 ]
 
 [[package]]
@@ -565,7 +565,7 @@ requires-dist = [
     { name = "asgiref", specifier = "==3.14.0" },
     { name = "beautifulsoup4", specifier = "==4.15.0" },
     { name = "defusedxml", specifier = "==0.7.1" },
-    { name = "fastapi", specifier = "==0.170.3" },
+    { name = "fastapi", specifier = "==0.170.4" },
     { name = "prometheus-client", specifier = "==0.27.0" },
     { name = "prometheus-fastapi-instrumentator", specifier = "==8.1.1" },
     { name = "python-docx", specifier = "==1.2.0" },
